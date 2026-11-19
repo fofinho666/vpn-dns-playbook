@@ -1,18 +1,4 @@
 ---
-- name: Create webssh config directory
-  file:
-    path: "{{ docker_dir }}/webssh"
-    state: directory
-
-- name: Copy wetty overrides (font family)
-  copy:
-    src: "{{ item }}"
-    dest: "{{ docker_dir }}/webssh/{{ item }}"
-  loop:
-    - xterm_defaults.js
-    - html.js
-    - load.js
-
 - name: Make sure the webssh (wetty) container is created and running
   docker_container:
     name: webssh
@@ -29,10 +15,7 @@
       - "--host=0.0.0.0"
       - "--port={{ webssh.forward_port }}"
       - "--title={{ webssh_subdomain | capitalize }} Shell"
-    volumes:
-      - "{{ docker_dir }}/webssh/xterm_defaults.js:/usr/src/app/build/assets/xterm_config/xterm_defaults.js:ro"
-      - "{{ docker_dir }}/webssh/html.js:/usr/src/app/build/server/socketServer/html.js:ro"
-      - "{{ docker_dir }}/webssh/load.js:/usr/src/app/build/client/wetty/term/load.js:ro"
+      - "--allowed-origin=https://{{ webssh.subdomain }}.{{ domain }}"
     state: started
     restart: yes
     restart_policy: unless-stopped
