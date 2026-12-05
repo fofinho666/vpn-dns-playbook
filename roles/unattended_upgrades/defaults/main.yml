@@ -1,3 +1,5 @@
 ---
 unattended_upgrades_reboot: true
 unattended_upgrades_reboot_time: "04:00"
+unattended_upgrades_mail_to: "{{ smtp_sender }}"
+unattended_upgrades_mail_report: "on-change"
