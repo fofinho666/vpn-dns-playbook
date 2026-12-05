@@ -8,6 +8,7 @@ Unattended-Upgrade::Origins-Pattern {
     "origin=Ubuntu,archive=${distro_codename}-updates";
     "origin=UbuntuESMApps,archive=${distro_codename}-apps-security";
     "origin=UbuntuESM,archive=${distro_codename}-infra-security";
+    "origin=Tailscale";
 };
 
 Unattended-Upgrade::Package-Blacklist {
@@ -21,3 +22,6 @@ Unattended-Upgrade::Automatic-Reboot "{{ unattended_upgrades_reboot | lower }}";
 Unattended-Upgrade::Automatic-Reboot-WithUsers "{{ unattended_upgrades_reboot | lower }}";
 Unattended-Upgrade::Automatic-Reboot-Time "{{ unattended_upgrades_reboot_time }}";
 Unattended-Upgrade::SyslogEnable "true";
+Unattended-Upgrade::Mail "{{ unattended_upgrades_mail_to }}";
+Unattended-Upgrade::MailReport "{{ unattended_upgrades_mail_report }}";
+Unattended-Upgrade::Sender "{{ smtp_sender }}";
