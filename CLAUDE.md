@@ -68,6 +68,8 @@ The `docker` role deploys a `tailscale-docker-nat-fix` systemd service and two i
 
 The `ufw` role opens port 53 from `tailscale_ip_range` for this to work.
 
+Headscale pushes this as split DNS for the whole `<domain>`, which includes the headscale hostname itself. To avoid a circular dependency (an off-LAN client can't resolve the control server through the tunnel it is trying to bring up), `roles/headscale/templates/config.yaml.j2` adds a MagicDNS `extra_records` A record pointing `<headscale_subdomain>.<domain>` at `vps_host`. MagicDNS answers it locally on the client, ahead of the split-DNS forwarders. Don't remove it: without it, a client that last connected on the LAN (where the router answers the name with the server's LAN IP) caches that address and stays offline on mobile data until "Use Tailscale DNS" is turned off. Side effect: tailnet clients on the LAN reach headscale through the VPS relay.
+
 ### Headscale DERP map
 
 `roles/headscale/files/derp.yaml` is a pinned static copy of the Tailscale DERP map. Without it, Headscale would try to fetch the map from `controlplane.tailscale.com` at startup, which is DNS-sinkholed on the LAN and causes a crash-loop. To refresh it, fetch `https://controlplane.tailscale.com/derpmap/default` from a non-filtered host and update the file.
