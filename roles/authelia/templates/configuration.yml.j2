@@ -45,9 +45,13 @@ session:
     password: "{{ redis_password }}"
 
 regulation:
+  # Bans apply to the username, so anyone can trigger one: keep them short.
+  # IP mode is unsafe here, relayed clients can share one source address.
+  modes:
+    - user
   max_retries: 3
-  find_time: 300
-  ban_time: 3600
+  find_time: '5 minutes'
+  ban_time: '5 minutes'
 
 storage:
   encryption_key: {{ storage_encryption_key }}

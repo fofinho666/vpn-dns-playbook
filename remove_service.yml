@@ -14,6 +14,12 @@
           - subdomain is defined
         fail_msg: "Missing required variable. Need: subdomain"
 
+    - name: Validate subdomain format
+      assert:
+        that:
+          - subdomain is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\Z')
+        fail_msg: "subdomain must be a single lowercase DNS label (letters, digits, hyphens)"
+
   tasks:
     - name: Check if configuration file exists
       stat:

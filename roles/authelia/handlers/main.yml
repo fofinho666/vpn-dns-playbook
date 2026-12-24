@@ -1,10 +1,4 @@
 ---
-- name: Source .bashrc
-  shell:
-    executable: /bin/bash
-    cmd: source $HOME/.bashrc
-  failed_when: false
-
 - name: restart redis
   docker_container:
     name: redis

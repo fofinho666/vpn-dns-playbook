@@ -39,16 +39,34 @@
   failed_when: false
 
 - name: Connect tailscale to headscale
-  command: >
-    tailscale up
-    --login-server=https://{{ headscale.subdomain }}.{{ domain }}
-    --advertise-routes={{ local_ip_range }}
-    --advertise-exit-node
-    --accept-dns=false
-    --auth-key={{ tailscale_preauth_key }}
   when:
     - tailscale_preauth_key is defined
     - (_ts_status.stdout | from_json).BackendState | default('') != 'Running'
+  block:
+    # Passed as a file so the key never shows up in process arguments.
+    - name: Write the pre-auth key to a root-only file
+      copy:
+        content: "{{ tailscale_preauth_key }}"
+        dest: /root/ts-authkey
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+
+    - name: Run tailscale up
+      command: >
+        tailscale up
+        --login-server=https://{{ headscale.subdomain }}.{{ domain }}
+        --advertise-routes={{ local_ip_range }}
+        --advertise-exit-node
+        --accept-dns=false
+        --auth-key=file:/root/ts-authkey
+      no_log: true
+  always:
+    - name: Remove the pre-auth key file
+      file:
+        path: /root/ts-authkey
+        state: absent
 
 - name: Advertise exit node on already-connected tailscale
   command: tailscale set --advertise-exit-node

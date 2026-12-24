@@ -62,6 +62,10 @@ All containers share a single bridge network (`docker_network`, subnet `10.8.2.0
 
 The `docker` role deploys a `tailscale-docker-nat-fix` systemd service and two iptables `ACCEPT` rules at the top of the `nat` table's `POSTROUTING` chain (above the `-j ts-postrouting` jump) — one for `tailscale_ip_range` and one for `local_ip_range`, both with destination `docker_network_subnet`. They preserve the real client source IP for tailnet/LAN traffic reaching the containers; without them Tailscale's `ts-postrouting` MASQUERADE rewrites the source to `10.8.2.1`, which is in neither allow range, so SWAG returns 403 on all internal services. The rules **must** live in `POSTROUTING`, not `ts-postrouting`: tailscaled flushes and rebuilds `ts-postrouting` on every reconfig (network change, `tailscale set`, exit-node toggle), which silently drops anything inserted there, but it never touches the main `POSTROUTING` chain. Internet-bound exit-node traffic doesn't match these rules (destination isn't the docker subnet), so it still falls through to the `ts-postrouting` MASQUERADE and the exit node keeps working.
 
+### nginx security headers
+
+Baseline headers live in `nginx/snippets/security-headers.conf`, included server-wide by `ssl.conf`. nginx drops inherited `add_header` lines in any block that defines its own, so any location (or `if`) with an `add_header` must include the snippet again.
+
 ### DNS relay
 
 `dnsmasq` runs on the server, listening only on the Tailscale node IP (`100.64.0.1`). It forwards all DNS queries to `local_dns` (the LAN DNS server). Tailscale clients use this relay as their DNS server so they can resolve internal hostnames from off-LAN.

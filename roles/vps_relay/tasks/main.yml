@@ -66,16 +66,73 @@
   delegate_to: localhost
   no_log: true
 
-- name: Delete stale DNS records (wrong IP)
-  when: >-
-    item.json.result | length > 0 and
-    (item.json.result | first).content != vps_host
+# Target state per name: exactly one unproxied A record for vps_host. An existing
+# A record is corrected in place where possible, so the name keeps resolving.
+# Only record types that affect where clients connect are removed.
+- name: Reset DNS reconciliation plan
+  set_fact:
+    _vps_dns_plan: []
+
+- name: Build DNS reconciliation plan
+  set_fact:
+    _vps_dns_plan: "{{ _vps_dns_plan + [_entry] }}"
+  vars:
+    _addr: "{{ item.json.result | selectattr('type', 'in', ['A', 'AAAA', 'CNAME', 'HTTPS']) | list }}"
+    _a: "{{ _addr | selectattr('type', 'equalto', 'A') | list }}"
+    _right_ip: "{{ _a | selectattr('content', 'equalto', vps_host) | list }}"
+    _right: "{{ _right_ip | rejectattr('proxied') | list }}"
+    _keep: "{{ (_right + _right_ip + _a) | first | default({}) }}"
+    _entry:
+      name: "{{ item.item }}"
+      keep_id: "{{ _keep.id | default('') }}"
+      needs_update: "{{ _keep | length > 0 and _right | length == 0 }}"
+      delete_ids: "{{ _addr | map(attribute='id') | reject('equalto', _keep.id | default('')) | list }}"
+  loop: "{{ _vps_dns_checks.results }}"
+  no_log: true
+
+- name: Correct the retained A record (VPS IP, unproxied)
   uri:
-    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records/{{ item.json.result | map(attribute='id') | first }}"
+    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records/{{ item.keep_id }}"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ cloudflare_api_token }}"
+    body_format: json
+    body:
+      content: "{{ vps_host }}"
+      proxied: false
+  loop: "{{ _vps_dns_plan }}"
+  when: item.needs_update | bool
+  changed_when: true
+  delegate_to: localhost
+  no_log: true
+
+# Must precede creation: Cloudflare rejects an A record next to a CNAME.
+- name: Delete duplicate and conflicting DNS records
+  uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records/{{ item.1 }}"
     method: DELETE
     headers:
       Authorization: "Bearer {{ cloudflare_api_token }}"
-  loop: "{{ _vps_dns_checks.results }}"
+  loop: "{{ _vps_dns_plan | subelements('delete_ids') }}"
+  changed_when: true
+  delegate_to: localhost
+  no_log: true
+
+- name: Create missing unproxied A records pointing to the VPS
+  uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ cloudflare_api_token }}"
+    body_format: json
+    body:
+      type: A
+      name: "{{ item.name }}"
+      content: "{{ vps_host }}"
+      proxied: false
+  loop: "{{ _vps_dns_plan }}"
+  when: item.keep_id | length == 0
+  changed_when: true
   delegate_to: localhost
   no_log: true
 
@@ -86,39 +143,17 @@
     headers:
       Authorization: "Bearer {{ cloudflare_api_token }}"
   register: _vps_obsolete_dns_checks
-  loop: "{{ _vps_obsolete_dns_names }}"
+  loop: "{{ _vps_obsolete_dns_names | difference(_vps_dns_names) }}"
   delegate_to: localhost
   no_log: true
 
-- name: Remove obsolete tunnel subdomain DNS records
+- name: Remove all obsolete tunnel subdomain DNS records
   uri:
-    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records/{{ item.json.result | map(attribute='id') | first }}"
+    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records/{{ item.1.id }}"
     method: DELETE
     headers:
       Authorization: "Bearer {{ cloudflare_api_token }}"
-  loop: "{{ _vps_obsolete_dns_checks.results }}"
-  when:
-    - item.json.result | length > 0
-    - item.item not in _vps_dns_names
-  delegate_to: localhost
-  no_log: true
-
-- name: Create unproxied A records pointing to the VPS
-  when: >-
-    item.json.result | length == 0 or
-    (item.json.result | first).content != vps_host
-  uri:
-    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records"
-    method: POST
-    headers:
-      Authorization: "Bearer {{ cloudflare_api_token }}"
-      Content-Type: application/json
-    body_format: json
-    body:
-      type: A
-      name: "{{ item.item }}"
-      content: "{{ vps_host }}"
-      proxied: false
-  loop: "{{ _vps_dns_checks.results }}"
+  loop: "{{ _vps_obsolete_dns_checks.results | subelements('json.result') }}"
+  changed_when: true
   delegate_to: localhost
   no_log: true

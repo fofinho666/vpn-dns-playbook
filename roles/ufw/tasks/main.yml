@@ -62,6 +62,8 @@
         rule: allow
         port: "{{ ufw_rescue_port | default(ssh_port) }}"
         proto: "tcp"
+        from_ip: "{{ item }}"
+      loop: "{{ ufw_rescue_sources }}"
 
     - name: Deny everything else and enable UFW
       ufw:

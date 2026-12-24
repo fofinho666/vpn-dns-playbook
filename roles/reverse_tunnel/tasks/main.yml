@@ -35,7 +35,8 @@
     group: "{{ vps_user }}"
     mode: '0600'
     regexp: 'headscale-reverse-tunnel$'
-    line: 'no-pty,no-agent-forwarding,no-X11-forwarding,permitlisten="127.0.0.1:8443" {{ _tunnel_pubkey_line }}'
+    # permitopen points at an unused port: -L stays useless even if sshd's AllowTcpForwarding regresses
+    line: 'restrict,port-forwarding,permitlisten="127.0.0.1:8443",permitopen="127.0.0.1:9" {{ _tunnel_pubkey_line }}'
   delegate_to: vps
 
 - name: Deploy reverse tunnel systemd unit

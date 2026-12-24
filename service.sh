@@ -9,6 +9,12 @@ CYAN='\033[0;36m'
 prompt()  { read -rp "  $1: " "$2"; }
 confirm() { echo -en "  $1 [y/N]: "; read -r _ans; [[ "$_ans" =~ ^[Yy]$ ]]; }
 
+valid_subdomain() {
+  if [[ ! "$1" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+    echo -e "  ${RED}Error: subdomain must be a single lowercase DNS label (letters, digits, hyphens)${RESET}"; exit 1
+  fi
+}
+
 echo
 echo -e "  ${BOLD}${CYAN}Service Manager${RESET}"
 echo
@@ -24,9 +30,7 @@ case $choice in
     prompt "Service URL (e.g. http://192.168.1.86:8080)" url
     echo
 
-    if [[ -z "$subdomain" ]]; then
-      echo -e "  ${RED}Error: subdomain cannot be empty${RESET}"; exit 1
-    fi
+    valid_subdomain "$subdomain"
     if [[ ! "$url" =~ ^https?:// ]]; then
       url="http://${url}"
     fi
@@ -47,9 +51,7 @@ case $choice in
     prompt "Subdomain to remove" subdomain
     echo
 
-    if [[ -z "$subdomain" ]]; then
-      echo -e "  ${RED}Error: subdomain cannot be empty${RESET}"; exit 1
-    fi
+    valid_subdomain "$subdomain"
 
     if confirm "Remove ${BOLD}${subdomain}${RESET}?"; then
       echo

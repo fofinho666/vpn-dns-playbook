@@ -1,7 +1,7 @@
 ---
 - name: Install required Python packages to render the templates
   pip:
-    name: passlib
+    name: passlib==1.7.4
     state: present
   delegate_to: localhost
   become: false
@@ -22,6 +22,7 @@
     owner: root
     group: root
     mode: "0600"
+  no_log: true
   notify: restart authelia
 
 - name: Copy the users database
@@ -31,25 +32,50 @@
     owner: root
     group: root
     mode: "0600"
+  no_log: true
   notify: restart authelia
+
+# 999:1000 is the redis user/group inside the official alpine image.
+- name: Create the Redis data directory
+  file:
+    path: "{{ docker_dir }}/redis"
+    state: directory
+    owner: "999"
+    group: "1000"
+    mode: "0700"
+
+- name: Secure Redis persistence files
+  shell: find {{ docker_dir }}/redis -maxdepth 1 -type f -exec chown 999:1000 {} + -exec chmod 0600 {} +
+  changed_when: false
+
+- name: Copy the Redis config
+  template:
+    src: redis.conf.j2
+    dest: "{{ docker_dir }}/redis/redis.conf"
+    owner: "999"
+    group: "1000"
+    mode: "0600"
+  no_log: true
+  notify: restart redis
 
 - name: Make sure the Redis container is created and running
   docker_container:
     name: redis
     image: redis:8.12.2-alpine
+    user: "999:1000"
     networks:
       - name: docker_network
         ipv4_address: "{{ redis.docker_address }}"
     command:
       - redis-server
-      - "--requirepass"
-      - "{{ redis_password }}"
+      - /usr/local/etc/redis/redis.conf
     security_opts:
       - "no-new-privileges:true"
     pull: yes
     state: started
     volumes:
       - "{{ docker_dir }}/redis:/data"
+      - "{{ docker_dir }}/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro"
     restart_policy: unless-stopped
   notify: restart redis
 
@@ -79,9 +105,7 @@
     create: yes
     owner: "{{ uid }}"
     group: "{{ gid }}"
-    mode: "0755"
+    mode: "0644"
     state: present
     block: |
       alias show_2fa="sudo cat {{ docker_dir }}/authelia/notification.txt"
-  notify:
-    - Source .bashrc

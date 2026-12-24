@@ -14,7 +14,7 @@ send_mail() {
     "$SMTP_SENDER" "$RECIPIENT" "$subject" "$(date -R)" "$body" |
   curl -sS --url "smtp://$SMTP_HOST:$SMTP_PORT" --ssl-reqd \
     --mail-from "$SMTP_SENDER" --mail-rcpt "$RECIPIENT" \
-    --user "$SMTP_USERNAME:$SMTP_PASSWORD" -T -
+    --config /etc/tunnel-monitor.curlrc -T -
 }
 
 relay_ok() {

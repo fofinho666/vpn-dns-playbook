@@ -130,9 +130,9 @@ Create a user in headscale (used to group your devices):
 docker exec headscale headscale users create USERNAME
 ```
 
-Generate a reusable pre-auth key for your devices:
+Generate a single-use pre-auth key for the server (generate a fresh one if it ever has to be re-registered):
 ```bash
-docker exec headscale headscale preauthkeys create --user USERNAME --reusable --expiration 24h
+docker exec headscale headscale preauthkeys create --user USERNAME --expiration 24h
 ```
 
 Save this key as `tailscale_preauth_key` in `secret.yml` and re-run the playbook — it connects the server's Tailscale client as a subnet router for your LAN.

@@ -1,0 +1,5 @@
+---
+# Sources allowed to reach SSH if configuring UFW fails halfway.
+ufw_rescue_sources:
+  - "{{ local_ip_range }}"
+  - "{{ tailscale_ip_range }}"

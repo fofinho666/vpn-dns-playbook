@@ -36,6 +36,7 @@
     src: headplane-config.yaml.j2
     dest: "{{ docker_dir }}/headplane/config.yaml"
     mode: '0600'
+  no_log: true
   notify: restart headplane
 
 - name: Make sure the headplane container is created and running
@@ -94,10 +95,8 @@
     create: yes
     owner: "{{ uid }}"
     group: "{{ gid }}"
-    mode: "0755"
+    mode: "0644"
     marker: "# {mark} ANSIBLE MANAGED BLOCK - headscale register_device"
     state: present
     block: |
       alias register_device="{{ docker_dir }}/headscale/register-device.sh"
-  notify:
-    - Source .bashrc

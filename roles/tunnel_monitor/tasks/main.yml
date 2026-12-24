@@ -1,4 +1,13 @@
 ---
+- name: Deploy tunnel monitor SMTP credentials (curl config, keeps them out of argv)
+  template:
+    src: tunnel-monitor.curlrc.j2
+    dest: /etc/tunnel-monitor.curlrc
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+
 - name: Deploy tunnel monitor config
   template:
     src: tunnel-monitor.env.j2
