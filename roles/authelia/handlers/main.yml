@@ -4,3 +4,15 @@
     executable: /bin/bash
     cmd: source $HOME/.bashrc
   failed_when: false
+
+- name: restart redis
+  docker_container:
+    name: redis
+    state: started
+    restart: yes
+
+- name: restart authelia
+  docker_container:
+    name: authelia
+    state: started
+    restart: yes

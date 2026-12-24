@@ -64,9 +64,3 @@ services:
         subtitle: Manage VPN nodes
         url: https://{{ headplane.subdomain }}.{{ domain }}/admin/
         target: _blank
-
-      - name: Shell
-        logo: assets/logos/png/wetty.png
-        subtitle: Web terminal
-        url: https://{{ webssh.subdomain }}.{{ domain }}
-        target: _blank

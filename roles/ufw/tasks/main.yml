@@ -26,6 +26,7 @@
         rule: allow
         proto: "{{ item.proto }}"
         port: "{{ item.port }}"
+        from_ip: "{{ item.source | default(omit) }}"
       with_items:
         - "{{ ufw_ports }}"
 

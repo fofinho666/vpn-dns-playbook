@@ -18,8 +18,10 @@
   loop:
     - repo: https://github.com/WalkxCode/Homer-Theme.git
       dest: "{{ user_home }}/homer-extra/homer-theme"
+      version: "88f17f2eaaffe6466c3d940c6f15b41a6e255bd2"
     - repo: https://github.com/NX211/homer-icons.git
       dest: "{{ user_home }}/homer-extra/homer-icons"
+      version: "c6f324b9aa104ac33ba7f63bcc39798e5ad8ba9a"
 
 - name: Copy homer extra files to homer folder
   copy:
@@ -77,7 +79,7 @@
 - name: Make sure the homer container is created and running
   docker_container:
     name: homer
-    image: b4bz/homer:latest
+    image: b4bz/homer:v26.12.3
     pull: yes
     restart: yes
     state: started
@@ -87,6 +89,8 @@
     env:
       UID: "{{ uid }}"
       GID: "{{ gid }}"
+    security_opts:
+      - "no-new-privileges:true"
     volumes:
       - "{{ user_home }}/homer:/www/assets"
     restart_policy: unless-stopped

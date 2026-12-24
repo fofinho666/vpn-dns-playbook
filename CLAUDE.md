@@ -80,7 +80,7 @@ The `tunnel_monitor` role installs a systemd timer on the server that fetches `h
 
 ### VPS DNS management
 
-The `vps_relay` role manages Cloudflare DNS records directly via the Cloudflare API. It creates unproxied A records pointing `auth.<domain>`, `<headscale_subdomain>.<domain>`, and `<webssh_subdomain>.<domain>` to the VPS IP.
+The `vps_relay` role manages Cloudflare DNS records directly via the Cloudflare API. It creates unproxied A records pointing `auth.<domain>`, `<headplane_subdomain>.<domain>`, and `<headscale_subdomain>.<domain>` to the VPS IP, and removes obsolete `oops`/`rescue`/`webssh` records.
 
 ### Service access patterns
 
@@ -89,7 +89,9 @@ The `vps_relay` role manages Cloudflare DNS records directly via the Cloudflare 
 - **Internal only** (default) — reachable on LAN or via Tailscale, no additional auth
 - **Internal + Authelia 2FA** — same IP restriction, plus Authelia gate; pass `-e authelia_protected=true` or answer yes in `service.sh`
 
-To expose a service to the internet instead (no IP restriction), manually edit the generated nginx conf: remove the `allow`/`deny` block and add Authelia in front — see `roles/swag/templates/nginx/proxy-confs/oops.subdomain.conf` for the snippet placement. Then add an unproxied A record for the subdomain pointing at the VPS IP; the `vps_relay` role only manages the three records listed above.
+To expose a service to the internet instead (no IP restriction), manually edit the generated nginx conf: remove the `allow`/`deny` block and add Authelia in front by including `snippets/authelia-authrequest.conf` (see `roles/swag/templates/nginx/proxy-confs/headplane.subdomain.conf` for the snippet placement). Then add an unproxied A record for the subdomain pointing at the VPS IP; the `vps_relay` role only manages the records listed above.
+
+Headplane authenticates via proxy auth: SWAG runs `authelia-authrequest.conf` and forwards `Remote-User`/`Remote-Email`/`Remote-Name` to Headplane, which trusts them only from the SWAG container IP (`server.proxy_auth.allowed_cidrs`). Headplane uses `headscale.api_key` server-side, so users log in with Authelia and never enter an API key. Keep `/admin/` IP-restricted and Authelia-protected; do not re-add client-side key injection. Headplane's proxy-auth sessions are request-scoped, so SWAG intercepts `/admin/logout` and `/admin/logout.data` (after its allow/deny check via `try_files`) and sends the browser to Authelia `/logout`; without this intercept, Headplane clears nothing and SWAG immediately re-authenticates the user. Keep this logout intercept in `headplane.subdomain.conf`.
 
 ## Key variables
 
@@ -103,7 +105,7 @@ Defined in `inventory.yml` (structural, not secret):
 Defined in `secret.yml` (sensitive, not committed):
 - `host`, `user`, `ssh_port` — home server SSH target
 - `vps_host`, `vps_user`, `vps_ssh_port` — VPS SSH target
-- `domain`, `headscale_subdomain`, `webssh_subdomain`
+- `domain`, `headscale_subdomain`
 - `cloudflare_api_token`, `headscale_api_key`, `tailscale_preauth_key`, `headplane_cookie_secret`
 - `authelia_password`, `jwt_secret`, `session_secret`, `storage_encryption_key`
 - `smtp_*` — Authelia email delivery

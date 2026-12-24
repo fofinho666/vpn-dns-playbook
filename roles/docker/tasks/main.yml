@@ -43,3 +43,45 @@
     jump: ACCEPT
     action: insert
     rule_num: 1
+
+- name: Remove stale Cloudflare Tunnel credentials and config
+  file:
+    path: "{{ docker_dir }}/cloudflared"
+    state: absent
+
+- name: Remove stale Headscale UI files
+  file:
+    path: "{{ docker_dir }}/headscale-ui"
+    state: absent
+
+- name: Remove stale WireGuard UI config and keys
+  file:
+    path: "{{ docker_dir }}/wireguard"
+    state: absent
+
+- name: Remove retired WebSSH container
+  docker_container:
+    name: webssh
+    state: absent
+
+- name: Secure backup directory and archives
+  file:
+    path: "{{ docker_dir }}/backups"
+    state: directory
+    mode: "0700"
+
+- name: Secure backup archive contents
+  shell: find {{ docker_dir }}/backups -maxdepth 1 -type f -exec chmod 0600 {} +
+  changed_when: false
+
+- name: Remove stale images from retired services
+  docker_image:
+    name: "{{ item }}"
+    state: absent
+  loop:
+    - cloudflare/cloudflared:latest
+    - fosrl/newt:latest
+    - ghcr.io/gurucomputing/headscale-ui:latest
+    - ghcr.io/wg-easy/wg-easy:latest
+    - ghcr.io/tale/headplane:0.6.3-shell
+    - wettyoss/wetty:5.1.0

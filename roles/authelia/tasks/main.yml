@@ -13,7 +13,7 @@
     state: directory
     owner: "{{ uid }}"
     group: "{{ gid }}"
-    mode: "0755"
+    mode: "0700"
 
 - name: Copy the main config
   template:
@@ -22,6 +22,7 @@
     owner: root
     group: root
     mode: "0600"
+  notify: restart authelia
 
 - name: Copy the users database
   template:
@@ -30,34 +31,48 @@
     owner: root
     group: root
     mode: "0600"
+  notify: restart authelia
 
 - name: Make sure the Redis container is created and running
   docker_container:
     name: redis
-    image: redis:alpine
+    image: redis:8.12.2-alpine
     networks:
       - name: docker_network
         ipv4_address: "{{ redis.docker_address }}"
+    command:
+      - redis-server
+      - "--requirepass"
+      - "{{ redis_password }}"
+    security_opts:
+      - "no-new-privileges:true"
     pull: yes
     state: started
     volumes:
       - "{{ docker_dir }}/redis:/data"
     restart_policy: unless-stopped
+  notify: restart redis
 
 - name: Make sure the Authelia container is created and running
   docker_container:
     name: authelia
-    image: authelia/authelia:latest
+    image: authelia/authelia:4.39.28
     networks:
       - name: docker_network
         ipv4_address: "{{ authelia.docker_address }}"
+    security_opts:
+      - "no-new-privileges:true"
     pull: yes
     state: started
     restart: yes
     volumes:
       - "{{ docker_dir }}/authelia:/config"
     restart_policy: unless-stopped
-  
+
+- name: Secure Authelia database files
+  shell: find {{ docker_dir }}/authelia -maxdepth 1 -type f -name 'db.sqlite3*' -exec chmod 0600 {} +
+  changed_when: false
+
 - name: Add a 2FA alias to .bashrc
   blockinfile:
     path: "/home/{{ user }}/.bashrc"

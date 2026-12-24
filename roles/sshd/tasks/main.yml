@@ -1,0 +1,45 @@
+---
+- name: Authorize admin SSH key
+  authorized_key:
+    user: "{{ sshd_authorized_keys_user }}"
+    key: "{{ admin_ssh_public_key }}"
+    state: present
+  when: sshd_manage_authorized_key | bool
+
+- name: Ensure SSH key directory exists
+  file:
+    path: "/home/{{ sshd_authorized_keys_user }}/.ssh"
+    state: directory
+    owner: "{{ sshd_authorized_keys_user }}"
+    group: "{{ sshd_authorized_keys_user }}"
+    mode: "0700"
+
+- name: Ensure authorized keys file permissions
+  file:
+    path: "/home/{{ sshd_authorized_keys_user }}/.ssh/authorized_keys"
+    owner: "{{ sshd_authorized_keys_user }}"
+    group: "{{ sshd_authorized_keys_user }}"
+    mode: "0600"
+
+- name: Remove disallowed SSH authorized keys
+  lineinfile:
+    path: "/home/{{ sshd_authorized_keys_user }}/.ssh/authorized_keys"
+    state: absent
+    regexp: "{{ item }}"
+  loop: "{{ sshd_remove_authorized_key_patterns }}"
+
+- name: Deploy SSH hardening drop-in
+  template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: '0644'
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh
+
+- name: Remove passwordless sudo grant for admin user
+  file:
+    path: "/etc/sudoers.d/{{ user }}"
+    state: absent
+  when: sshd_remove_nopasswd_sudo | bool

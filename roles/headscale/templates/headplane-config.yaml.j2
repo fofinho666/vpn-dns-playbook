@@ -6,6 +6,13 @@ server:
   cookie_secure: true
   cookie_max_age: 86400
   data_path: "/var/lib/headplane"
+  proxy_auth:
+    enabled: true
+    user_header: "Remote-User"
+    email_header: "Remote-Email"
+    name_header: "Remote-Name"
+    allowed_cidrs:
+      - "{{ swag.docker_address }}/32"
 
 headscale:
   url: "http://{{ headscale.forward_host }}:{{ headscale.forward_port }}"

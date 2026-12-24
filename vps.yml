@@ -18,6 +18,17 @@
       tags:
         - vps_relay
 
+    - role: sshd
+      tags:
+        - sshd
+      vars:
+        sshd_password_authentication: "no"
+        sshd_allow_tcp_forwarding: "yes"
+        sshd_permit_listen: "127.0.0.1:8443"
+        sshd_authorized_keys_user: "{{ vps_user }}"
+        sshd_remove_authorized_key_patterns:
+          - "o_endereco_do_hugo@cs-"
+
     - role: unattended_upgrades
       tags:
         - unattended_upgrades

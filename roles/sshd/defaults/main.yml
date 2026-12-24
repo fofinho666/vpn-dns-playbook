@@ -1,0 +1,17 @@
+---
+sshd_password_authentication: "no"
+sshd_password_auth_allowed_cidrs: []
+sshd_permit_root_login: "no"
+sshd_max_auth_tries: 3
+sshd_login_grace_time: 30
+sshd_allow_tcp_forwarding: "no"
+sshd_allow_stream_local_forwarding: "no"
+sshd_allow_agent_forwarding: "no"
+sshd_x11_forwarding: "no"
+sshd_permit_tunnel: "no"
+sshd_gateway_ports: "no"
+sshd_permit_listen: ""
+sshd_authorized_keys_user: "{{ user }}"
+sshd_remove_nopasswd_sudo: false
+sshd_manage_authorized_key: false
+sshd_remove_authorized_key_patterns: []

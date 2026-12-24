@@ -18,17 +18,34 @@
   template:
     src: "{{ item }}"
     dest: "{{ docker_dir }}/swag/{{ item }}"
+    mode: '0644'
   loop:
     - .env
+    - nginx/ssl.conf
     - nginx/proxy-confs/auth.subdomain.conf
     - nginx/proxy-confs/portainer.subdomain.conf
     - nginx/proxy-confs/headscale.subdomain.conf
     - nginx/proxy-confs/headplane.subdomain.conf
-    - nginx/headplane-init.js
-    - nginx/proxy-confs/oops.subdomain.conf
     - nginx/snippets/authelia-authrequest.conf
     - nginx/snippets/authelia-location.conf
     - nginx/site-confs/default.conf
+  notify: Validate and reload SWAG nginx
+
+- name: Remove legacy public headplane auto-login script
+  file:
+    path: "{{ docker_dir }}/swag/nginx/headplane-init.js"
+    state: absent
+  notify: Validate and reload SWAG nginx
+
+- name: Remove legacy manually-managed proxy configs
+  file:
+    path: "{{ docker_dir }}/swag/nginx/proxy-confs/{{ item }}"
+    state: absent
+  loop:
+    - oops.subdomain.conf
+    - rescue.subdomain.conf
+    - webssh.subdomain.conf
+  notify: Validate and reload SWAG nginx
 
 - name: Create dns-conf directory for Cloudflare credentials
   file:
@@ -45,7 +62,7 @@
 - name: Make sure SWAG container is created and running
   docker_container:
     name: swag
-    image: lscr.io/linuxserver/swag:latest
+    image: lscr.io/linuxserver/swag:5.12.1-ls510
     networks:
       - name: docker_network
         ipv4_address: "{{ swag.docker_address }}"
@@ -60,4 +77,7 @@
       - "{{ https_port }}:443"
     volumes:
       - "{{ docker_dir }}/swag:/config"
+    security_opts:
+      - "no-new-privileges:true"
     restart_policy: unless-stopped
+  notify: Validate and reload SWAG nginx

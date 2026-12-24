@@ -5,8 +5,25 @@
   changed_when: false
   failed_when: false
 
-- name: Install tailscale via official script
-  shell: curl -fsSL https://tailscale.com/install.sh | sh
+- name: Add Tailscale apt signing key
+  get_url:
+    url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_distribution_release }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: '0644'
+  when: _ts_installed.rc != 0
+
+- name: Add Tailscale apt repository
+  apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu {{ ansible_distribution_release }} main"
+    filename: tailscale
+    state: present
+  when: _ts_installed.rc != 0
+
+- name: Install tailscale from the signed apt repository
+  apt:
+    name: tailscale
+    state: present
+    update_cache: yes
   when: _ts_installed.rc != 0
 
 - name: Enable and start tailscaled

@@ -2,7 +2,7 @@
 - name: Make sure the Portainer container is created and running
   docker_container:
     name: portainer
-    image: portainer/portainer-ce:latest
+    image: portainer/portainer-ce:2.45.6
     pull: yes
     networks:
       - name: docker_network
@@ -12,4 +12,6 @@
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock 
       - "{{ docker_dir }}/portainer:/data"
+    security_opts:
+      - "no-new-privileges:true"
     restart_policy: unless-stopped

@@ -9,7 +9,7 @@
   template:
     src: config.yaml.j2
     dest: "{{ docker_dir }}/headscale/config.yaml"
-    mode: '0644'
+    mode: '0600'
   notify: restart headscale
 
 - name: Deploy pinned static DERP map
@@ -23,19 +23,25 @@
   file:
     path: "{{ docker_dir }}/headplane"
     state: directory
-    mode: '0755'
+    mode: '0750'
+
+- name: Ensure headplane persistent data directory exists
+  file:
+    path: "{{ docker_dir }}/headplane/data"
+    state: directory
+    mode: '0700'
 
 - name: Deploy headplane config
   template:
     src: headplane-config.yaml.j2
     dest: "{{ docker_dir }}/headplane/config.yaml"
-    mode: '0644'
+    mode: '0600'
   notify: restart headplane
 
 - name: Make sure the headplane container is created and running
   docker_container:
     name: headplane
-    image: ghcr.io/tale/headplane:latest
+    image: ghcr.io/tale/headplane:0.8.3
     pull: yes
     networks:
       - name: docker_network
@@ -44,6 +50,8 @@
       - "{{ docker_dir }}/headplane/config.yaml:/etc/headplane/config.yaml:ro"
       - "{{ docker_dir }}/headplane/data:/var/lib/headplane"
       - "{{ docker_dir }}/headscale/config.yaml:/etc/headscale/config.yaml:ro"
+    security_opts:
+      - "no-new-privileges:true"
     state: started
     restart: yes
     restart_policy: unless-stopped
@@ -51,7 +59,7 @@
 - name: Make sure the headscale container is created and running
   docker_container:
     name: headscale
-    image: headscale/headscale:latest
+    image: headscale/headscale:0.29.9
     pull: yes
     command: serve
     networks:
@@ -60,9 +68,19 @@
     volumes:
       - "{{ docker_dir }}/headscale:/var/lib/headscale"
       - "{{ docker_dir }}/headscale/config.yaml:/etc/headscale/config.yaml:ro"
+    security_opts:
+      - "no-new-privileges:true"
     state: started
     restart: yes
     restart_policy: unless-stopped
+
+- name: Secure Headscale database and configuration files
+  shell: find {{ docker_dir }}/headscale -maxdepth 1 -type f \( -name 'db.sqlite*' -o -name 'config.yaml' -o -name 'noise_private.key' \) -exec chmod 0600 {} +
+  changed_when: false
+
+- name: Secure Headplane database files
+  shell: find {{ docker_dir }}/headplane/data -maxdepth 1 -type f -exec chmod 0600 {} +
+  changed_when: false
 
 - name: Deploy device registration helper script
   template:

@@ -1,4 +1,19 @@
 ---
+- name: Remove legacy SSH access guard cron job
+  file:
+    path: /etc/cron.d/ensure-ssh
+    state: absent
+
+- name: Check legacy SSH access guard iptables rule
+  command: iptables -C INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+  register: _legacy_ssh_iptables
+  changed_when: false
+  failed_when: false
+
+- name: Remove legacy SSH access guard iptables rule
+  command: iptables -D INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+  when: _legacy_ssh_iptables.rc == 0
+
 - name: Install socat
   apt:
     name: socat
@@ -26,6 +41,7 @@
       Authorization: "Bearer {{ cloudflare_api_token }}"
   register: _cf_zones
   delegate_to: localhost
+  no_log: true
 
 - name: Set Cloudflare zone ID
   set_fact:
@@ -33,7 +49,11 @@
     _vps_dns_names:
       - "{{ authelia.subdomain }}.{{ domain }}"
       - "{{ headscale.subdomain }}.{{ domain }}"
-      - "{{ webssh.subdomain }}.{{ domain }}"
+      - "{{ headplane.subdomain }}.{{ domain }}"
+    _vps_obsolete_dns_names:
+      - "oops.{{ domain }}"
+      - "rescue.{{ domain }}"
+      - "webssh.{{ domain }}"
 
 - name: Check existing DNS records
   uri:
@@ -44,6 +64,7 @@
   register: _vps_dns_checks
   loop: "{{ _vps_dns_names }}"
   delegate_to: localhost
+  no_log: true
 
 - name: Delete stale DNS records (wrong IP)
   when: >-
@@ -56,6 +77,31 @@
       Authorization: "Bearer {{ cloudflare_api_token }}"
   loop: "{{ _vps_dns_checks.results }}"
   delegate_to: localhost
+  no_log: true
+
+- name: Look up obsolete tunnel subdomain DNS records
+  uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records?name={{ item }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ cloudflare_api_token }}"
+  register: _vps_obsolete_dns_checks
+  loop: "{{ _vps_obsolete_dns_names }}"
+  delegate_to: localhost
+  no_log: true
+
+- name: Remove obsolete tunnel subdomain DNS records
+  uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ _cf_zone_id }}/dns_records/{{ item.json.result | map(attribute='id') | first }}"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ cloudflare_api_token }}"
+  loop: "{{ _vps_obsolete_dns_checks.results }}"
+  when:
+    - item.json.result | length > 0
+    - item.item not in _vps_dns_names
+  delegate_to: localhost
+  no_log: true
 
 - name: Create unproxied A records pointing to the VPS
   when: >-
@@ -75,3 +121,4 @@
       proxied: false
   loop: "{{ _vps_dns_checks.results }}"
   delegate_to: localhost
+  no_log: true

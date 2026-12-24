@@ -11,7 +11,6 @@ Ansible playbook to set up a home server with VPN access, two-factor authenticat
 | [Authelia](https://github.com/authelia/authelia) | Two-factor authentication (protects headplane and other services) |
 | [SWAG](https://github.com/linuxserver/docker-swag) | Reverse proxy + Let's Encrypt wildcard certs |
 | [Portainer](https://github.com/portainer/portainer) | Remote Docker container management |
-| [wetty](https://github.com/butlerx/wetty) | Rescue web SSH terminal (Authelia-gated) |
 | [Homer Dashboard](https://github.com/bastienwirtz/homer) | Service index dashboard |
 
 ## How remote access works
@@ -25,7 +24,7 @@ Browser → Cloudflare DNS → VPS :443
 
 1. A cheap VPS (e.g. Google Cloud free tier e2-micro) runs `socat`, listening on `:443`
 2. The home server maintains a persistent `autossh` reverse SSH tunnel, forwarding `127.0.0.1:8443` on the VPS to SWAG on the LAN
-3. Cloudflare DNS points the public subdomains (`auth`, the headscale subdomain, the rescue-shell subdomain) to the VPS IP as unproxied A records
+3. Cloudflare DNS points the public subdomains (`auth`, the Headplane subdomain, and the obscure headscale control-plane subdomain) to the VPS IP as unproxied A records. Headplane itself remains restricted to LAN/Tailscale source addresses at SWAG.
 
 This bypasses CGNAT and works without any open ports on the home server. It passes raw TCP, which the Tailscale TS2021 protocol requires (Cloudflare's HTTP/2 proxy is incompatible with it).
 
@@ -58,7 +57,7 @@ This playbook uses [Tailscale](https://tailscale.com/) (the client app) pointed 
 
    Save the token as `cloudflare_api_token` in `secret.yml`.
 
-The `vps.yml` playbook creates the A records for `auth.your.domain`, `<headscale_subdomain>.your.domain` and `<webssh_subdomain>.your.domain`, pointing at the VPS IP.
+The `vps.yml` playbook creates unproxied A records pointing at the VPS IP for `auth.your.domain`, `<headplane_subdomain>.your.domain`, and `<headscale_subdomain>.your.domain` (and removes obsolete `oops`/`rescue`/`webssh` records).
 
 ### 2. VPS (Google Cloud)
 
@@ -154,7 +153,7 @@ register_device <device-name> <headscale-user>
 ```
 It watches the headscale logs, captures the registration key automatically, registers the device, and renames the node (devices otherwise all register as `localhost`).
 
-Or use Headplane at `https://headscale.your.domain` to manage nodes and pre-auth keys.
+Or use Headplane at `https://headscale.your.domain` (from your LAN or Tailscale) to manage nodes and pre-auth keys. Headplane uses **proxy authentication** behind Authelia: unauthenticated requests are redirected to `https://auth.your.domain`, and after your Authelia password + TOTP you are logged into Headplane automatically. Headplane's Headscale API key is configured server-side; it never asks you to paste an API key and is never sent to the browser. Headplane's **Logout** button ends the Authelia SSO session and returns you to the Authelia login page (SWAG redirects `/admin/logout` to Authelia's `/logout` because proxy-auth sessions are request-scoped).
 
 ### 3. Approve the server as a subnet router
 
@@ -189,15 +188,6 @@ your.domain     → <server-local-ip>
 *.your.domain   → <server-local-ip>
 ```
 
-## Rescue shell
-
-A web-accessible SSH shell (`wetty`) is available at `https://<webssh_subdomain>.your.domain` for recovering the server when normal SSH is unavailable (lost key, ISP blocking port 22, sshd/firewall lockout). The subdomain is a secret — set `webssh_subdomain` to a random value (e.g. `openssl rand -hex 6`) rather than anything guessable. It is intentionally reachable over the internet through the VPS relay and is protected by two independent factors:
-
-1. **Authelia two-factor** in front (the `*.your.domain` access-control rule)
-2. The **system SSH user + password**, prompted by wetty itself (it holds no stored credentials and connects back to the host's sshd)
-
-This rescues cases where the OS/SSH is wedged but Docker is still running. It cannot help if Docker itself is down or the kernel has panicked — for that you need your cloud provider's serial console or IPMI.
-
 ## Two-factor authentication
 
 Authelia uses **TOTP** (authenticator-app codes) as the second factor. SMTP is configured (`smtp_*` in `secret.yml`) so Authelia emails the TOTP enrollment link and security notifications.
@@ -206,7 +196,7 @@ For Gmail, use an [App Password](https://support.google.com/accounts/answer/1858
 
 ## Brute-force protection
 
-fail2ban runs on both the home server and the VPS, protecting SSH against brute-force login attempts. After 5 failures within 10 minutes, the offending IP is banned for 1 hour via ufw.
+fail2ban runs on both the home server and the VPS, protecting SSH against brute-force login attempts. After 3 failures within 10 minutes, the offending IP is banned for 24 hours via ufw.
 
 Check the status of the sshd jail:
 ```bash
@@ -238,7 +228,6 @@ Container names:
 | Headscale | `headscale` |
 | Headplane | `headplane` |
 | Portainer | `portainer` |
-| Rescue shell (wetty) | `webssh` |
 | Homer Dashboard | `homer` |
 
 ### fail2ban

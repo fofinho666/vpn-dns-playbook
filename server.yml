@@ -27,10 +27,37 @@
       tags:
         - always
 
+  post_tasks:
+    - name: Remove obsolete Docker image tags after upgrade
+      docker_image:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - authelia/authelia:latest
+        - b4bz/homer:latest
+        - ghcr.io/tale/headplane:latest
+        - headscale/headscale:latest
+        - lscr.io/linuxserver/swag:latest
+        - portainer/portainer-ce:latest
+        - redis:alpine
+        - wettyoss/wetty:latest
+        - wettyoss/wetty:5.1.0
+      tags:
+        - cleanup
+
   roles:
     - role: docker
       tags:
         - docker
+
+    - role: sshd
+      tags:
+        - sshd
+      vars:
+        sshd_password_authentication: "no"
+        sshd_allow_tcp_forwarding: "no"
+        sshd_remove_nopasswd_sudo: true
+        sshd_manage_authorized_key: true
 
     - role: unattended_upgrades
       tags:
@@ -51,10 +78,6 @@
     - role: portainer
       tags:
         - portainer
-
-    - role: webssh
-      tags:
-        - webssh
 
     - role: authelia
       tags:
